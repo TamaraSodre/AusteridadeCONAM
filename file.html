@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel de Austeridade · Diretoria CO+AM</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#F1F3F6;--panel:#fff;--alt:#F8F9FA;--line:#E2E5E9;--soft:#ECEEF1;--ink:#1F242D;--dim:#646D7A;--green:#006B3F;--ok:#137333;--warn:#B06000;--crit:#C5221F;
+--font:'Averta Demo','IBM Plex Sans',sans-serif;--bold:'Averta-Bold','Averta Demo','IBM Plex Sans',sans-serif;--black:'Averta-Black','Averta Demo','IBM Plex Sans',sans-serif;--mono:'IBM Plex Mono',monospace}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:13.5px;line-height:1.5;-webkit-font-smoothing:antialiased;min-height:100vh}
+.shell{max-width:1420px;margin:0 auto;padding:24px 24px 60px}
+.titleblock,.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.titleblock{display:flex;justify-content:space-between;align-items:flex-end;padding:20px 24px;gap:24px;flex-wrap:wrap;margin-bottom:16px}
+.tb-name{font-family:var(--black);font-weight:900;font-size:24px;color:#FF8B22}
+.tb-meta{font-family:var(--mono);font-size:12px;color:var(--dim);background:var(--alt);padding:6px 10px;border-radius:6px;border:1px solid var(--soft)}
+.panel{padding:22px 24px;margin-bottom:16px}
+.panel h2{font-family:var(--bold);font-size:15px;margin:0 0 14px}
+.tabs-nav{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.tab-btn{font-family:var(--bold);font-weight:700;background:#E5E8ED;border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;padding:10px 22px;font-size:13.5px;cursor:pointer;color:var(--dim)}
+.tab-btn.active{background:var(--panel);color:var(--green)}
+.tab-content{display:none}.tab-content.active{display:block}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.filters label{font-family:var(--bold);font-size:11.5px;color:var(--dim)}
+select,input[type=text]{background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:8px 12px;font-family:var(--font);font-size:12.3px}
+input[type=text]{min-width:240px}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:6px;font-size:11.5px;padding:6px 12px;cursor:pointer}.btn:hover{border-color:var(--green);color:var(--green)}
+.kpi-row{display:grid;grid-template-columns:repeat(7,1fr);gap:12px;margin-bottom:16px}
+@media(max-width:1100px){.kpi-row{grid-template-columns:repeat(4,1fr)}}@media(max-width:700px){.kpi-row{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--green);border-radius:8px;padding:14px 16px;color:#fff}
+.kpi .label{font-family:var(--bold);font-weight:700;font-size:11px;white-space:nowrap}
+.kpi .value{font-family:var(--black);font-weight:900;font-size:17px;margin-top:6px}
+.table-scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12.8px}
+thead th{font-family:var(--bold);text-align:right;font-weight:700;font-size:11.5px;color:#fff;background:var(--green);padding:10px 12px;white-space:nowrap}
+th.left,td.left{text-align:left}
+tbody td{padding:7px 12px;border-bottom:1px solid var(--soft);text-align:right;font-family:var(--mono);font-size:12.3px;white-space:nowrap}
+td.left{font-family:var(--font)}
+tbody tr:hover{background:#F0F4F8}
+tr.l0{background:#F4F7F5;font-weight:600}tr.l2{font-size:12px;color:#444}tr.tg{cursor:pointer}
+tr.tot{background:#E6EFEA;font-weight:700}
+.tt{display:inline-block;width:18px;font-weight:bold;color:var(--green);text-align:center}
+.neg{color:var(--crit)}.pos{color:var(--ok)}
+.fd{display:inline-block;width:12px;height:12px;border-radius:50%}
+.f-r{background:#C5221F}.f-y{background:#F2B01E}.f-g{background:#1E9E5A}
+.note{font-size:11.5px;color:var(--dim);margin-top:10px}
+#dashboard,#fallback{display:none}#dashboard.visible,#fallback.visible{display:block}
+.lg{display:flex;gap:18px;flex-wrap:wrap;justify-content:center;margin-top:8px;font-size:12px;color:var(--dim)}
+.lg span{display:inline-flex;align-items:center;gap:6px}
+.lg i{display:inline-block}.lg .sq{width:12px;height:12px;border-radius:2px}.lg .ln{width:24px;height:0;border-top:2.5px solid #5F6368}.lg .ds{border-top-style:dashed;border-color:#9AA0A6}
+.ms{position:relative;display:inline-block}
+.msb{background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--ink);padding:8px 12px;font-family:var(--font);font-size:12.3px;cursor:pointer}
+.msp{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;box-shadow:0 6px 18px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:7px;min-width:210px}
+.msp label{display:flex;gap:8px;align-items:center;font-size:12.3px;cursor:pointer;color:var(--ink);font-family:var(--font)}
+.msp a{font-size:11.5px;color:var(--green);cursor:pointer;margin-top:2px}
+/* grade dos mini-gráficos por pacote */
+.pac-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
+@media(max-width:900px){.pac-grid{grid-template-columns:1fr}}
+.pac-card{background:var(--alt);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.pac-card h3{font-family:var(--bold);font-size:13px;margin:0 0 8px;color:var(--ink)}
+/* alertas: célula acima do orç */
+td.over{background:#FDECEA;color:var(--crit);font-weight:700}
+td.over-sub{background:#FFF3F3;color:#B71C1C}
+/* badge contagem alertas */
+.badge-alert{display:inline-block;background:#C5221F;color:#fff;border-radius:10px;font-size:10.5px;font-weight:700;padding:1px 7px;margin-left:6px;vertical-align:middle}
+/* sub-linha de orç na tabela de alertas */
+tr.orc-row td{background:#F8FAFF;color:#3A5A8A;font-size:11.5px;border-bottom:2px solid var(--line)}
+tr.orc-row td.left{font-style:italic;padding-left:32px}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="titleblock">
+    <div class="tb-name">Painel de Austeridade · Diretoria CO+AM</div>
+    <div class="tb-meta" id="tbMeta">Conectando ao GitHub...</div>
+  </div>
+
+  <div class="panel" id="fallback">
+    <h2>Não foi possível carregar do GitHub</h2>
+    <p id="fbMsg" class="note"></p>
+    <p>Selecione manualmente os 3 arquivos:</p>
+    <input type="file" id="fbFiles" multiple accept=".xlsx,.xlsm">
+  </div>
+
+  <div id="dashboard">
+    <div class="tabs-nav">
+      <button class="tab-btn active" data-tab="p-mes">Fechado no mês</button>
+      <button class="tab-btn" data-tab="p-acum">Acumulado</button>
+      <button class="tab-btn" data-tab="p-graf">Gráficos</button>
+      <button class="tab-btn" data-tab="p-alert">Alertas</button>
+    </div>
+    <div id="p-mes"   class="tab-content active"></div>
+    <div id="p-acum"  class="tab-content"></div>
+    <div id="p-graf"  class="tab-content"></div>
+    <div id="p-alert" class="tab-content"></div>
+  </div>
+</div>
+
+<script>
+/* ===== GitHub ===== */
+const GH={user:"SPIPerformance",repo:"austeridadespi",branch:"main"};
+if(/\.github\.io$/i.test(location.hostname)){const rp=location.pathname.split('/')[1];
+  GH.user=location.hostname.split('.')[0];if(rp)GH.repo=rp;}
+const FILES={ro:"Base Real x Orçado - Desdobrado em Centro de Custo e Conta Contábil.xlsx",par:"Parametro Austeridade.xlsx",vgv:"VGV Austeridade.xlsx"};
+const url=f=>`https://raw.githubusercontent.com/${GH.user}/${GH.repo}/${GH.branch}/${encodeURIComponent(f)}?t=${Date.now()}`;
+
+const MESES=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+const MS=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const COMIS='COMISSÕES E PREMIAÇÕES (CONTRATADA)';
+const S={ro:[],vgv:{},gst:{},gstN:{},loja:{},mes:1,exp:new Set(),expA:new Set(),vgvMax:0};
+const $=id=>document.getElementById(id);
+const up=s=>String(s==null?'':s).trim();
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const fmt=n=>Math.round(n).toLocaleString('pt-BR');
+const pct=(n,d=1)=>n==null||!isFinite(n)?'-':(n*100).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
+const rd=(wb,opt)=>XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],Object.assign({header:1,defval:null},opt||{}));
+const nk=s=>up(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const mergeSensia=r=>(r==='SENSIA CP'||r==='SENSIA RP')?'SENSIA':r;
+const short=n=>{const a=Math.abs(n),f=(x,u)=>x.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' '+u;return a>=1e9?f(n/1e9,'Bi'):a>=1e6?f(n/1e6,'M'):a>=1e3?f(n/1e3,'K'):fmt(n);};
+
+const DEPARA_COAM={
+  'DIR. COM E CRED CO E AM':'DIR. COM E CRED CO E AM',
+  'GST. COM AM':'AM','GST. COM BSB':'BSB','GST. COM GO':'GO','GST. COM MS':'MS','GST. COM MT':'MT','GST. COM TO':'TO',
+  'GST. VENDAS SENSIA AM':'SENSIA AM'};
+
+/* ===== Parsers ===== */
+function parseParam(wb){
+  const rows=rd(wb),U=c=>up(c).toUpperCase(),top=rows.slice(0,10);
+  S.gst={};S.loja={};
+  const find=(...names)=>{for(let i=0;i<top.length;i++){const r=top[i];if(!r)continue;
+    const H=r.map(U),idx=names.map(n=>H.indexOf(n));if(idx.every(x=>x>=0))return{i,idx};}return null;};
+  let gi,cG,cR,t;
+  if((t=find('GST','REGIONAL'))){gi=t.i;cG=t.idx[0];cR=t.idx[1];}
+  else if((t=find('GESTÃO'))){gi=t.i;cG=t.idx[0];cR=cG+1;}
+  else{gi=0;cG=27;cR=26;}
+  let li=1,cC=14,cL=15;
+  if((t=find('NOME CC','NOME LOJA'))){li=t.i;cC=t.idx[0];cL=t.idx[1];}
+  rows.forEach((r,i)=>{if(!r)return;
+    if(i>gi&&r[cG]&&r[cR])S.gst[U(r[cG])]=up(r[cR]);
+    if(i>li&&r[cC]&&r[cL])S.loja[U(r[cC])]=up(r[cL]);});
+  S.gst=Object.assign({},DEPARA_COAM);
+  S.gstN={};Object.keys(S.gst).forEach(k=>S.gstN[nk(k)]=S.gst[k]);
+}
+const ALLOW=()=>{const s=new Set(Object.values(S.gst).map(nk));return s.size?s:null;};
+
+function parseVGV(wb){
+  const sh=re=>{const n=wb.SheetNames.find(x=>re.test(x.toLowerCase()));if(!n)throw new Error('Aba VGV não encontrada: '+re);return XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:null});};
+  const MA=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],out={};
+  const add=(reg,m,k,v)=>{if(!reg||!(m>=1&&m<=12))return;const o=out[reg]||(out[reg]={m:{},r:{}});o[k][m]=(o[k][m]||0)+(Number(v)||0);};
+  const A=sh(/or[çc]vgv/),hA=(A[0]||[]).map(up),ix=(n,d)=>hA.indexOf(n)>=0?hA.indexOf(n):d;
+  const cB=ix('Regional Comercial',1),cC=ix('VGV Orçado',2),cD=ix('Datanum',3);
+  for(let i=1;i<A.length;i++){const r=A[i];if(r&&r[cB])add(up(r[cB]),Number(r[cD]),'m',r[cC]);}
+  const B=sh(/det_prop/),hi=B.findIndex(r=>r&&up(r[0])==='RegionalComercial');
+  for(let i=hi+1;i<B.length;i++){const r=B[i];if(!r||!r[0]||up(r[0])==='Total Geral')continue;
+    let m=MA.indexOf(up(r[1]).toLowerCase().slice(0,3))+1;if(!m)m=Number(r[3]);
+    add(up(r[0]),m,'r',r[2]);}
+  const AL=ALLOW(),base=Object.keys(out).filter(n=>n!=='SENSIA'&&n!=='(Tudo)'&&(!AL||AL.has(nk(n))));
+  const mk=n=>out[n]||(out[n]={m:{},r:{}}),SE=mk('SENSIA'),TT=mk('(Tudo)');
+  base.forEach(n=>['m','r'].forEach(k=>{for(let m=1;m<=12;m++){const v=out[n][k][m]||0;TT[k][m]=(TT[k][m]||0)+v;
+    if(n==='SENSIA CP'||n==='SENSIA RP')SE[k][m]=(SE[k][m]||0)+v;}}));
+  S.vgv=out;
+  S.vgvMax=0;for(let m=1;m<=12;m++)if(TT.r[m]>0)S.vgvMax=m;
+}
+
+function parseBase(wb){
+  const rows=rd(wb),hi=rows.findIndex(r=>r&&r.includes('Gestão'));
+  if(hi<0)throw new Error('Cabeçalho "Gestão" não encontrado na base.');
+  const H=rows[hi].map(up),c=n=>H.indexOf(n);
+  const cr=H.findIndex(h=>/^Real\s*\d+/.test(h)),co=H.findIndex(h=>/^Or[çc]\s*\d+/.test(h));
+  const out=[],vistas=new Set(),hasMap=Object.keys(S.gst).length>0;
+  for(let i=hi+1;i<rows.length;i++){
+    const x=rows[i];if(!x)continue;
+    const m=Number(x[c('Mês')]),g=up(x[c('Gestão')]);
+    if(!g||!(m>=1&&m<=12))continue;
+    vistas.add(g);const rg=S.gstN[nk(g)];
+    if(hasMap&&!rg)continue;
+    const pac=up(x[c('Pacote')]),cc=up(x[c('Centro de custo')]);
+    out.push({mes:m,ges:g,raw:rg||'(Sem regional)',reg:mergeSensia(rg||'(Sem regional)'),
+      pac,sub:up(x[c('Subpacote')]),cc,conta:up(x[c('Conta')]),cod:up(x[c('Cod. conta')]),
+      real:Number(x[cr])||0,orc:Number(x[co])||0,
+      com:pac.toUpperCase()===COMIS,
+      loja:pac==='PLANTÕES E LOJAS'?(S.loja[cc.toUpperCase()]||cc):''});}
+  if(!out.length)throw new Error('Nenhuma linha bate com o de-para CO+AM. Gestões na base: '+([...vistas].slice(0,60).join(' | ')));
+  return out;
+}
+
+/* ===== Carga ===== */
+async function load(){
+  try{
+    const keys=Object.keys(FILES);
+    let res=await Promise.all(keys.map(k=>fetch(url(FILES[k])).catch(()=>({ok:false}))));
+    if(res.some(r=>!r.ok)){
+      const PAT={ro:/or[çc]ado/i,par:/param/i,vgv:/vgv/i};
+      let list=null;
+      try{const a=await fetch(`https://api.github.com/repos/${GH.user}/${GH.repo}/contents/?ref=${GH.branch}`);
+        if(a.ok)list=(await a.json()).filter(f=>f.type==='file');}catch(_){}
+      if(!list)throw new Error(`Repositório inacessível: ${GH.user}/${GH.repo}`);
+      list=list.filter(f=>/\.xls[xm]$/i.test(f.name));
+      const found={ro:list.find(f=>PAT.ro.test(f.name)),par:list.find(f=>PAT.par.test(f.name)),vgv:list.find(f=>PAT.vgv.test(f.name))};
+      const miss=keys.filter(k=>!found[k]).map(k=>FILES[k]);
+      if(miss.length)throw new Error(`Não encontrado: ${miss.join(' | ')}`);
+      res=await Promise.all(keys.map(k=>fetch(found[k].download_url+'?t='+Date.now())));
+    }
+    const b=await Promise.all(res.map(r=>r.arrayBuffer()));
+    ingest({ro:b[0],par:b[1],vgv:b[2]});
+  }catch(e){console.error(e);$('tbMeta').textContent='Falha GitHub';$('fbMsg').textContent=String(e.message||e);$('fallback').classList.add('visible');}
+}
+
+/* ===== Filtros ===== */
+const F={};
+const SEN=['SENSIA CP','SENSIA RP'];
+const fget=id=>F[id]||(F[id]={mes:S.mes,regs:new Set(),open:false,pac:''});
+const REGS=()=>[...new Set(S.ro.map(r=>r.raw))].sort();
+const inSet=regs=>r=>!regs.size||regs.has(r.raw);
+const bothSen=regs=>regs.has(SEN[0])&&regs.has(SEN[1]);
+const regKey=(r,regs)=>SEN.includes(r.raw)&&(!regs.size||bothSen(regs))?'SENSIA':r.raw;
+function regLabel(regs){
+  if(!regs.size)return'Todas';
+  const l=[...regs].filter(x=>!(bothSen(regs)&&SEN.includes(x))).sort();
+  if(bothSen(regs))l.unshift('SENSIA');
+  return l.length>2?`${l[0]}, ${l[1]} +${l.length-2}`:l.join(', ');
+}
+function msel(id){
+  const f=fget(id);
+  return`<span class="ms"><button class="msb" data-ms="${id}">Regional: <b>${esc(regLabel(f.regs))}</b> ▾</button>${f.open?`<div class="msp">${REGS().map(r=>`<label><input type="checkbox" data-id="${id}" data-reg="${esc(r)}"${f.regs.has(r)?' checked':''}> ${esc(r)}</label>`).join('')}<a data-clear="${id}">Limpar seleção</a></div>`:''}</span>`;
+}
+const barFil=id=>{const f=fget(id);return`<div class="filters" style="margin-bottom:12px"><label>Mês</label><select data-fm="${id}">${MESES.map((n,i)=>`<option value="${i+1}"${f.mes===i+1?' selected':''}>${n}</option>`).join('')}</select>${msel(id)}</div>`;};
+
+function ingest(b){
+  const R=(buf,opt)=>XLSX.read(buf,Object.assign({type:'array'},opt||{}));
+  parseParam(R(b.par,{sheetRows:600}));
+  parseVGV(R(b.vgv));
+  S.ro=parseBase(R(b.ro));
+  const ms=[...new Set(S.ro.filter(r=>r.real).map(r=>r.mes))];
+  S.mes=ms.length?Math.max(...ms):1;
+  if(S.vgvMax&&S.mes>S.vgvMax)S.mes=S.vgvMax;
+  Object.values(F).forEach(f=>f.mes=S.mes);
+  $('tbMeta').innerHTML=`Dados até <b>${MESES[S.mes-1]}</b> · Atualizado: <b>${new Date().toLocaleString('pt-BR')}</b>`;
+  $('fallback').classList.remove('visible');$('dashboard').classList.add('visible');
+  renderAll();
+}
+
+/* ===== VGV e razões ===== */
+function vgvFor(regs,ms){
+  const V=S.vgv,vk=n=>V[n]?n:Object.keys(V).find(k=>nk(k)===nk(n));
+  const names=(regs&&regs.size)?[...regs].map(vk).filter(Boolean):Object.keys(V).filter(n=>n!=='(Tudo)'&&n!=='SENSIA'&&(!ALLOW()||ALLOW().has(nk(n))));
+  if(!names.length)return null;
+  let M=0,R=0;names.forEach(n=>ms.forEach(m=>{M+=V[n].m[m]||0;R+=V[n].r[m]||0;}));
+  return{M,R};
+}
+const msOf=(mode,m)=>mode==='mes'?[m]:Array.from({length:m},(_,i)=>i+1);
+
+function ratios(n,v){
+  if(!v||(!v.M&&!v.R))return[null,null];
+  if(!n||!n.orc||n.orc<=0)return[null,null];
+  const a=n.orc-n.com,b=n.com;
+  let o=null;
+  if(v.R&&v.R>0&&v.M&&v.M>0)o=(a/v.R)+(b/v.M);
+  else if(v.M&&v.M>0)o=n.orc/v.M;
+  const r=(v.R&&v.R>0&&n.real!=null)?(n.real/v.R):null;
+  return[o,r];
+}
+const farol=d=>{if(d==null)return'-';const pp=Math.round(d*1e4)/100;return`<span class="fd ${pp>=0.10?'f-r':pp>0?'f-y':'f-g'}"></span>`;};
+
+function sumRows(rows,k){
+  const n={k:k||'',orc:0,real:0,com:0,rows};
+  rows.forEach(r=>{n.orc+=r.orc;n.real+=r.real;if(r.com)n.com+=r.orc;});
+  return n;
+}
+function build(rows,fn){
+  const g=new Map();
+  rows.forEach(r=>{const k=fn(r);if(!g.has(k))g.set(k,{k,orc:0,real:0,com:0,rows:[]});
+    const n=g.get(k);n.orc+=r.orc;n.real+=r.real;if(r.com)n.com+=r.orc;n.rows.push(r);});
+  return[...g.values()].filter(n=>Math.round(n.orc)||Math.round(n.real)).sort((a,b)=>String(a.k).localeCompare(String(b.k),'pt-BR'));
+}
+
+/* ===== Tabelas principais ===== */
+function table(rows,keys,vOf,totV,tid){
+  let h='<div class="table-scroll"><table><thead><tr>'
+    +'<th class="left">Rótulos de Linha</th><th>Orç</th><th>Real</th>'
+    +'<th>Desvio</th><th>Desvio %</th><th>ORÇ. % VGV</th><th>REAL. % VGV</th><th>Δ p.p.</th><th>Farol</th>'
+    +'</tr></thead><tbody>';
+  const line=(n,lvl,id,v,kids,cls)=>{
+    const[o,r]=ratios(n,v),d=n.real-n.orc,dd=(o!=null&&r!=null)?r-o:null;
+    return`<tr class="l${lvl}${kids?' tg':''}${cls||''}"${kids?` data-id="${esc(id)}"`:''}>`
+      +`<td class="left" style="padding-left:${12+lvl*20}px">${kids?`<span class="tt">${S.exp.has(id)?'−':'+'}</span>`:''}${esc(n.k)}</td>`
+      +`<td>${fmt(n.orc)}</td><td>${fmt(n.real)}</td>`
+      +`<td class="${d>0?'neg':'pos'}">${fmt(d)}</td>`
+      +`<td>${n.orc?pct(d/n.orc):'-'}</td>`
+      +`<td>${pct(o,2)}</td><td>${pct(r,2)}</td>`
+      +`<td>${dd==null?'-':(dd*100).toFixed(2).replace('.',',')}</td>`
+      +`<td>${farol(dd)}</td></tr>`;};
+  const walk=(rs,lvl,pid,v)=>{for(const n of build(rs,keys[lvl])){
+    const id=pid+'|'+n.k,kids=lvl<keys.length-1,vv=lvl===0?vOf(n):v;
+    h+=line(n,lvl,id,vv,kids);
+    if(kids&&S.exp.has(id))walk(n.rows,lvl+1,id,vv);}};
+  walk(rows,0,tid,null);
+  h+=line(sumRows(rows,'Total Geral'),0,'',totV,false,' tot');
+  return h+'</tbody></table></div>';
+}
+const pacKeys=[r=>r.pac,r=>r.sub];
+const regKeys=[r=>r.reg,r=>r.pac,r=>r.sub];
+
+/* ===== Render período ===== */
+function renderPeriod(mode){
+  const idP=mode+'P',idR=mode+'R',fP=fget(idP),fR=fget(idR);
+  const inM=f=>r=>mode==='mes'?r.mes===f.mes:r.mes<=f.mes;
+  const per=f=>mode==='mes'?`MÊS DE ${MESES[f.mes-1]}`:`ACUMULADO (JANEIRO A ${MESES[f.mes-1]})`;
+  const sel=S.ro.filter(inM(fP)).filter(inSet(fP.regs)),vP=vgvFor(fP.regs,msOf(mode,fP.mes));
+  const tot=sumRows(sel),[o,r]=ratios(tot,vP),d=tot.real-tot.orc;
+  const rowsR=S.ro.filter(inM(fR)).filter(inSet(fR.regs)),msR=msOf(mode,fR.mes);
+  const kp=(l,x)=>`<div class="kpi"><div class="label">${l}</div><div class="value">${x}</div></div>`;
+  const vl='VGV Real'+(fP.mes>S.vgvMax?' (até '+MESES[Math.max(S.vgvMax,1)-1].slice(0,3).toLowerCase()+')':'');
+  const realVgvSig=(r!=null&&o!=null)?`<span class="fd ${r<=o?'f-g':'f-r'}" style="margin-left:6px;vertical-align:middle"></span>`:'';
+  $('p-'+mode).innerHTML=
+    `<div class="kpi-row">${kp('Orç','R$ '+fmt(tot.orc))}${kp('Real','R$ '+fmt(tot.real))}${kp('Desvio','R$ '+fmt(d))}${kp('% Desvio',tot.orc?pct(d/tot.orc):'-')}${kp('ORÇ. % VGV',pct(o,2))}${kp('REAL. % VGV',pct(r,2)+realVgvSig)}${kp(vl,'R$ '+(vP?short(vP.R):'-'))}</div>
+     <div class="panel"><h2>Despesas por pacote — ${per(fP)}</h2>${barFil(idP)}${table(sel,pacKeys,()=>vP,vP,idP)}</div>
+     <div class="panel"><h2>Despesas por regional — ${per(fR)}</h2>${barFil(idR)}${table(rowsR,regKeys,n=>vgvFor(n.k==='SENSIA'?new Set(SEN):new Set([n.k]),msR),vgvFor(fR.regs,msR),idR)}</div>`;
+}
+
+/* ===== Séries para gráficos ===== */
+function series(regs){
+  const ok=inSet(regs);
+  return Array.from({length:12},(_,i)=>{
+    const m=i+1,n=sumRows(S.ro.filter(r=>r.mes===m&&ok(r))),v=vgvFor(regs,[m]),[o,r]=ratios(n,v);
+    return{m,orc:n.orc,real:n.real,o,r};
+  });
+}
+function seriesPac(pac,regs){
+  const ok=inSet(regs);
+  return Array.from({length:12},(_,i)=>{
+    const m=i+1,rows=S.ro.filter(r=>r.mes===m&&ok(r)&&r.pac===pac);
+    return{m,orc:rows.reduce((s,r)=>s+r.orc,0),real:rows.reduce((s,r)=>s+r.real,0)};
+  });
+}
+function getPacotes(regs){
+  const ok=inSet(regs);
+  return[...new Set(S.ro.filter(ok).map(r=>r.pac))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+}
+
+/* ===== SVG linha % VGV ===== */
+function lineChart(sr){
+  const vv=sr.flatMap(s=>[s.o,s.r]).filter(x=>x!=null);
+  if(!vv.length)return'<div class="note">Sem VGV para esta seleção.</div>';
+  const mx=Math.max(...vv)*1.45,mn=Math.min(0,...vv)*1.45;
+  const W=1000,H=380,L=40,R=30,T=65,B=60,iw=W-L-R,ih=H-T-B;
+  const X=i=>L+iw*(i+.5)/12,Y=v=>T+ih*(1-(v-mn)/(mx-mn));
+  const path=k=>{let d='',p=false;sr.forEach((s,i)=>{const v=s[k];if(v==null){p=false;return;}d+=(p?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);p=true;});return d;};
+  const y0=Y(0);
+  let g=`<line x1="${L}" x2="${W-R}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#D1D5DB" stroke-width="1.5"/>`;
+  const pO=path('o'),pR=path('r');
+  if(pO)g+=`<path d="${pO}" fill="none" stroke="#9AA0A6" stroke-width="2.5" stroke-dasharray="6 4"/>`;
+  if(pR)g+=`<path d="${pR}" fill="none" stroke="#5F6368" stroke-width="2.5"/>`;
+  sr.forEach((s,i)=>{
+    const x=X(i);
+    g+=`<text x="${x.toFixed(1)}" y="${H-15}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#646D7A">${MS[i]}/26</text>`;
+    if(s.o!=null){const yo=Y(s.o),yr=s.r!=null?Y(s.r):null;
+      g+=`<circle cx="${x.toFixed(1)}" cy="${yo.toFixed(1)}" r="3.5" fill="#9AA0A6"/>`;
+      const my=(yr!=null&&yo<yr)?Math.min(yo-10,yr-34):(yr!=null&&yr<=yo)?yo+15:yo-10;
+      g+=`<text x="${x.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="#4B5563">${pct(s.o,2)}</text>`;}
+    if(s.r!=null){const yr=Y(s.r),t=pct(s.r,2),w=t.length*7.2+10,red=s.o!=null&&s.r-s.o>0.00005;
+      g+=`<circle cx="${x.toFixed(1)}" cy="${yr.toFixed(1)}" r="4" fill="#5F6368"/>`;
+      g+=`<rect x="${(x-w/2).toFixed(1)}" y="${(yr-26).toFixed(1)}" width="${w.toFixed(1)}" height="18" rx="3" fill="${red?'#E53935':'#1E9E5A'}"/>`;
+      g+=`<text x="${x.toFixed(1)}" y="${(yr-13).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${t}</text>`;}
+  });
+  return`<svg viewBox="0 0 ${W} ${H}" width="100%" style="overflow:visible">${g}</svg>`;
+}
+
+/* ===== SVG barras Real x Orç ===== */
+function barChart(sr){
+  const vv=sr.flatMap(s=>[s.orc,s.real]).filter(x=>x!=null&&x!==0);
+  if(!vv.length)return'<div class="note">Sem dados.</div>';
+  const maxV=Math.max(...vv),minV=Math.min(0,...vv);
+  const mx=maxV>0?maxV*1.45:1,mn=minV<0?minV*1.45:0;
+  const W=1000,H=380,L=40,R=30,T=65,B=60,iw=W-L-R,ih=H-T-B;
+  const X=i=>L+iw*(i+.5)/12,Y=v=>T+ih*(1-(v-mn)/(mx-mn)),bw=iw/12*.55;
+  const y0=Y(0);
+  let g=`<line x1="${L}" x2="${W-R}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#D1D5DB" stroke-width="1.5"/>`;
+  sr.forEach((s,i)=>{
+    const x=X(i);
+    g+=`<text x="${x.toFixed(1)}" y="${H-15}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#646D7A">${MS[i]}/26</text>`;
+    if(!s.real)return;
+    const yr=Y(s.real),sf=short(s.real);
+    if(s.real>0){const hBar=y0-yr,red=s.orc>0&&s.real>s.orc,fill=red?'#E53935':'#1E9E5A';
+      g+=`<rect x="${(x-bw/2).toFixed(1)}" y="${yr.toFixed(1)}" width="${bw.toFixed(1)}" height="${hBar.toFixed(1)}" rx="3" fill="${fill}"/>`;
+      if(red)g+=`<text x="${x.toFixed(1)}" y="${(yr-8).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F242D">${sf}</text>`;
+      else{const ty=hBar>=28?yr+16:yr-8,tc=hBar>=28?'#fff':'#1F242D';g+=`<text x="${x.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${tc}">${sf}</text>`;}
+    }else{const hBar=yr-y0;g+=`<rect x="${(x-bw/2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${hBar.toFixed(1)}" rx="3" fill="#1E9E5A"/>`;
+      const ty=hBar>=24?y0+16:yr+15,tc=hBar>=24?'#fff':'#1E9E5A';g+=`<text x="${x.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${tc}">${sf}</text>`;}
+  });
+  let dp='',pen=false;
+  sr.forEach((s,i)=>{const v=s.orc;if(!v||v<=0){pen=false;return;}dp+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);pen=true;});
+  if(dp)g+=`<path d="${dp}" fill="none" stroke="#6B7280" stroke-width="2.5"/>`;
+  sr.forEach((s,i)=>{if(!s.orc||s.orc<=0)return;
+    const x=X(i),ym=Y(s.orc),sf=short(s.orc);
+    g+=`<circle cx="${x.toFixed(1)}" cy="${ym.toFixed(1)}" r="3.5" fill="#6B7280"/>`;
+    if(s.real&&s.real>s.orc)g+=`<text x="${x.toFixed(1)}" y="${(ym+15).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">${sf}</text>`;
+    else{const yr=s.real&&s.real>0?Y(s.real):null,hBar=yr?y0-yr:0,my=(yr&&hBar<28&&(yr-ym)<20)?ym-22:ym-9;
+      g+=`<text x="${x.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#374151">${sf}</text>`;}
+  });
+  return`<svg viewBox="0 0 ${W} ${H}" width="100%" style="overflow:visible">${g}</svg>`;
+}
+
+/* ===== SVG mini-barras por pacote ===== */
+function miniBarChart(pac,regs){
+  const sr=seriesPac(pac,regs);
+  const vv=sr.flatMap(s=>[s.orc,s.real]).filter(x=>x!==0);
+  if(!vv.length)return'<div class="note" style="font-size:11px">Sem dados</div>';
+  const maxV=Math.max(...vv),minV=Math.min(0,...vv);
+  const mx=maxV>0?maxV*1.4:1,mn=minV<0?minV*1.4:0;
+  const W=1000,H=260,L=10,R=10,T=40,B=46,iw=W-L-R,ih=H-T-B;
+  const X=i=>L+iw*(i+.5)/12,Y=v=>T+ih*(1-(v-mn)/(mx-mn)),bw=iw/12*.5;
+  const y0=Y(0);
+  let g=`<line x1="${L}" x2="${W-R}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#D1D5DB" stroke-width="1"/>`;
+  sr.forEach((s,i)=>{
+    const x=X(i);
+    g+=`<text x="${x.toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="10" font-weight="700" fill="#646D7A">${MS[i]}</text>`;
+    if(s.real){const yr=Y(s.real),sf=short(s.real);
+      if(s.real>0){const hBar=y0-yr,red=s.orc>0&&s.real>s.orc,fill=red?'#E53935':'#1E9E5A';
+        g+=`<rect x="${(x-bw/2).toFixed(1)}" y="${yr.toFixed(1)}" width="${bw.toFixed(1)}" height="${hBar.toFixed(1)}" rx="2" fill="${fill}"/>`;
+        const ty=hBar>=22?yr+13:yr-6,tc=hBar>=22?'#fff':'#1F242D';
+        g+=`<text x="${x.toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="${tc}">${sf}</text>`;
+      }else{const hBar=yr-y0;g+=`<rect x="${(x-bw/2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${hBar.toFixed(1)}" rx="2" fill="#1E9E5A"/>`;
+        g+=`<text x="${x.toFixed(1)}" y="${(yr+13).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#1E9E5A">${sf}</text>`;}
+    }
+  });
+  let dp='',pen=false;
+  sr.forEach((s,i)=>{const v=s.orc;if(!v||v<=0){pen=false;return;}dp+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);pen=true;});
+  if(dp)g+=`<path d="${dp}" fill="none" stroke="#6B7280" stroke-width="2"/>`;
+  sr.forEach((s,i)=>{if(!s.orc||s.orc<=0)return;
+    const x=X(i),ym=Y(s.orc),sf=short(s.orc);
+    g+=`<circle cx="${x.toFixed(1)}" cy="${ym.toFixed(1)}" r="3" fill="#6B7280"/>`;
+    const yr=s.real&&s.real>0?Y(s.real):null,hBar=yr?y0-yr:0;
+    if(s.real&&s.real>s.orc)g+=`<text x="${x.toFixed(1)}" y="${(ym+13).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${sf}</text>`;
+    else{const my=(yr&&hBar<22&&(yr-ym)<18)?ym-18:ym-7;g+=`<text x="${x.toFixed(1)}" y="${my.toFixed(1)}" text-anchor="middle" font-size="10" font-weight="700" fill="#374151">${sf}</text>`;}
+  });
+  return`<svg viewBox="0 0 ${W} ${H}" width="100%" style="overflow:visible">${g}</svg>`;
+}
+
+/* ===== Render gráficos ===== */
+function renderCharts(){
+  const f1=fget('c1'),f2=fget('c2'),f3=fget('c3');
+  const pacs=getPacotes(f3.regs);
+  const grid=pacs.length?pacs.map(p=>`<div class="pac-card"><h3>${esc(p)}</h3>${miniBarChart(p,f3.regs)}</div>`).join(''):'<div class="note">Sem dados.</div>';
+  const fl=id=>`<div class="filters" style="margin-bottom:10px">${msel(id)}</div>`;
+  $('p-graf').innerHTML=
+    `<div class="panel"><h2>Despesa / VGV por mês</h2>${fl('c1')}${lineChart(series(f1.regs))}
+    <div class="lg"><span><i class="ln"></i>Real</span><span><i class="ln ds"></i>Orç</span>
+    <span><i class="sq" style="background:#E53935"></i>Real acima do Orç</span>
+    <span><i class="sq" style="background:#1E9E5A"></i>Real abaixo do Orç</span></div></div>
+    <div class="panel"><h2>Despesa Real x Orç por mês</h2>${fl('c2')}${barChart(series(f2.regs))}
+    <div class="lg"><span><i class="sq" style="background:#E53935"></i>Real acima do Orç</span>
+    <span><i class="sq" style="background:#1E9E5A"></i>Real abaixo do Orç</span>
+    <span><i class="ln" style="border-color:#7B7F85"></i>Orç</span></div></div>
+    <div class="panel"><h2>Real x Orç por pacote — mês a mês</h2>
+    <div class="filters" style="margin-bottom:14px">${msel('c3')}</div>
+    <div class="pac-grid">${grid}</div>
+    <div class="lg" style="margin-top:14px">
+      <span><i class="sq" style="background:#E53935"></i>Real acima do Orç</span>
+      <span><i class="sq" style="background:#1E9E5A"></i>Real abaixo do Orç</span>
+      <span><i class="ln" style="border-color:#7B7F85"></i>Orç</span>
+    </div></div>`;
+}
+
+/* ============================================================
+   ALERTAS — tabela pacote > subpacote com colunas jan–dez
+   Mostra só pacotes/subpacotes onde Real > Orç em ≥1 mês
+   ============================================================ */
+function buildAlertData(regs){
+  const ok=inSet(regs);
+  const data=S.ro.filter(ok);
+
+  /* Agrupa: pacote > subpacote > mes → {orc, real} */
+  const tree=new Map();
+  data.forEach(r=>{
+    if(!tree.has(r.pac))tree.set(r.pac,new Map());
+    const subs=tree.get(r.pac);
+    if(!subs.has(r.sub))subs.set(r.sub,Array.from({length:13},()=>({orc:0,real:0})));
+    const months=subs.get(r.sub);
+    months[r.mes].orc+=r.orc;
+    months[r.mes].real+=r.real;
+  });
+
+  /* Filtra: só pacotes que têm pelo menos 1 subpacote com real>orc em algum mês */
+  const result=[];
+  tree.forEach((subs,pac)=>{
+    const pacMonths=Array.from({length:13},()=>({orc:0,real:0}));
+    const alertSubs=[];
+    subs.forEach((months,sub)=>{
+      /* acumula totais do pacote */
+      for(let m=1;m<=12;m++){pacMonths[m].orc+=months[m].orc;pacMonths[m].real+=months[m].real;}
+      /* subpacote tem alerta? */
+      const hasAlert=Array.from({length:12},(_,i)=>i+1).some(m=>months[m].real>months[m].orc);
+      if(hasAlert)alertSubs.push({sub,months});
+    });
+    if(alertSubs.length){
+      /* pacote tem alerta em algum mês? */
+      const pacHasAlert=Array.from({length:12},(_,i)=>i+1).some(m=>pacMonths[m].real>pacMonths[m].orc);
+      result.push({pac,pacMonths,pacHasAlert,subs:alertSubs});
+    }
+  });
+  result.sort((a,b)=>a.pac.localeCompare(b.pac,'pt-BR'));
+  return result;
+}
+
+function renderAlerts(){
+  const fA=fget('aP');
+  const data=buildAlertData(fA.regs);
+  const alertCount=data.reduce((s,p)=>s+p.subs.length,0);
+
+  /* cabeçalho meses */
+  const thMeses=MS.map(m=>`<th colspan="2" style="text-align:center">${m}</th>`).join('');
+  const thSub=MS.map(()=>`<th style="font-size:10px">Real</th><th style="font-size:10px">Orç</th>`).join('');
+
+  let rows='';
+  data.forEach(({pac,pacMonths,pacHasAlert,subs})=>{
+    const pid='a|'+pac;
+    const expanded=S.expA.has(pid);
+
+    /* linha do pacote */
+    let tdsPac='';
+    for(let m=1;m<=12;m++){
+      const{orc,real}=pacMonths[m];
+      const over=real>orc;
+      tdsPac+=`<td class="${over?'over':''}">${real?short(real):'-'}</td>`;
+      tdsPac+=`<td style="color:var(--dim);font-size:11px">${orc?short(orc):'-'}</td>`;
+    }
+    rows+=`<tr class="l0 tg-alert" data-aid="${esc(pid)}" style="cursor:pointer">
+      <td class="left" style="padding-left:12px;min-width:220px">
+        <span class="tt">${expanded?'−':'+'}</span>${esc(pac)}
+        <span class="badge-alert">${subs.length}</span>
+      </td>${tdsPac}</tr>`;
+
+    /* linhas dos subpacotes (só se expandido) */
+    if(expanded){
+      subs.forEach(({sub,months})=>{
+        let tdsSub='';
+        for(let m=1;m<=12;m++){
+          const{orc,real}=months[m];
+          const over=real>orc;
+          tdsSub+=`<td class="${over?'over-sub':''}">${real?short(real):'-'}</td>`;
+          tdsSub+=`<td style="color:#8A9BB5;font-size:11px">${orc?short(orc):'-'}</td>`;
+        }
+        rows+=`<tr class="l1"><td class="left" style="padding-left:36px;font-size:12px">${esc(sub||'(sem subpacote)')}</td>${tdsSub}</tr>`;
+      });
+    }
+  });
+
+  if(!rows)rows=`<tr><td colspan="${1+24}" class="left" style="padding:16px;color:var(--dim)">Nenhum pacote com Real acima do Orç para a seleção atual.</td></tr>`;
+
+  $('p-alert').innerHTML=
+    `<div class="panel">
+      <h2>Alertas — Pacotes com Real acima do Orç <span class="badge-alert">${alertCount} subpacotes</span></h2>
+      <div class="filters" style="margin-bottom:14px">${msel('aP')}</div>
+      <div class="note" style="margin-bottom:10px">🔴 Célula destacada = Real &gt; Orç naquele mês. Clique no pacote para ver os subpacotes.</div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th class="left" rowspan="2" style="min-width:220px">Pacote / Subpacote</th>
+              ${thMeses}
+            </tr>
+            <tr>${thSub}</tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+function renderAll(){renderPeriod('mes');renderPeriod('acum');renderCharts();renderAlerts();}
+
+/* ===== Eventos ===== */
+document.addEventListener('DOMContentLoaded',()=>{
+  /* abas */
+  document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('.tab-btn,.tab-content').forEach(e=>e.classList.remove('active'));
+    b.classList.add('active');$(b.dataset.tab).classList.add('active');}));
+
+  /* selects de mês + checkboxes de regional */
+  document.addEventListener('change',e=>{
+    const t=e.target;
+    if(t.dataset&&t.dataset.fm){fget(t.dataset.fm).mes=+t.value;renderAll();}
+    else if(t.dataset&&t.dataset.reg){const f=fget(t.dataset.id);t.checked?f.regs.add(t.dataset.reg):f.regs.delete(t.dataset.reg);renderAll();}
+  });
+
+  /* dropdown regional + fechar ao clicar fora */
+  document.addEventListener('click',e=>{
+    const t=e.target,b=t.closest('[data-ms]'),c=t.closest('[data-clear]'),all=Object.values(F);
+    if(c){fget(c.dataset.clear).regs.clear();renderAll();return;}
+    if(b){const f=fget(b.dataset.ms),was=f.open;all.forEach(x=>x.open=false);f.open=!was;renderAll();return;}
+    if(t.closest('.msp'))return;
+    if(all.some(x=>x.open)){all.forEach(x=>x.open=false);renderAll();}
+  });
+
+  /* expand/collapse tabelas principais */
+  document.addEventListener('click',e=>{
+    const tr=e.target.closest('tr.tg');if(!tr)return;
+    const id=tr.dataset.id;S.exp.has(id)?S.exp.delete(id):S.exp.add(id);
+    renderPeriod('mes');renderPeriod('acum');
+  });
+
+  /* expand/collapse alertas */
+  document.addEventListener('click',e=>{
+    const tr=e.target.closest('tr.tg-alert');if(!tr)return;
+    const id=tr.dataset.aid;S.expA.has(id)?S.expA.delete(id):S.expA.add(id);
+    renderAlerts();
+  });
+
+  /* upload manual */
+  $('fbFiles').addEventListener('change',async e=>{
+    const b={};
+    for(const f of e.target.files){const n=f.name.toLowerCase(),buf=await f.arrayBuffer();
+      if(/param/.test(n))b.par=buf;else if(/vgv/.test(n))b.vgv=buf;else if(/or[cç]ado|real/.test(n))b.ro=buf;}
+    if(!(b.ro&&b.par&&b.vgv)){$('fbMsg').textContent='Faltam arquivos: selecione os 3 de uma vez.';return;}
+    try{ingest(b);}catch(err){$('fbMsg').textContent=String(err.message||err);}
+  });
+
+  load();
+});
+</script>
+</body>
+</html>
