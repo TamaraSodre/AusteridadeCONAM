@@ -56,6 +56,9 @@ tr.tot{background:#E6EFEA;font-weight:700}
 .msp{position:absolute;z-index:30;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px;box-shadow:0 6px 18px rgba(0,0,0,.12);display:flex;flex-direction:column;gap:7px;min-width:210px}
 .msp label{display:flex;gap:8px;align-items:center;font-size:12.3px;cursor:pointer;color:var(--ink);font-family:var(--font)}
 .msp a{font-size:11.5px;color:var(--green);cursor:pointer;margin-top:2px}
+/* Selector de pacote para gráfico por pacote */
+.pac-select-wrap{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.pac-select-wrap label{font-family:var(--bold);font-size:11.5px;color:var(--dim)}
 </style>
 </head>
 <body>
@@ -73,7 +76,6 @@ tr.tot{background:#E6EFEA;font-weight:700}
   </div>
 
   <div id="dashboard">
-
     <div class="tabs-nav">
       <button class="tab-btn active" data-tab="p-mes">Fechado no mês</button>
       <button class="tab-btn" data-tab="p-acum">Acumulado</button>
@@ -88,8 +90,6 @@ tr.tot{background:#E6EFEA;font-weight:700}
 <script>
 /* ===== Configuração do GitHub ===== */
 const GH={user:"SPIPerformance",repo:"austeridadespi",branch:"main"};
-/* Se o painel estiver hospedado no GitHub Pages (usuario.github.io/repositorio), lê os arquivos do PRÓPRIO repositório,
-   em vez do repositório fixo acima. Fora do Pages, vale o GH configurado. */
 if(/\.github\.io$/i.test(location.hostname)){const rp=location.pathname.split('/')[1];
   GH.user=location.hostname.split('.')[0];if(rp)GH.repo=rp;}
 console.log('Lendo bases de:',`${GH.user}/${GH.repo}@${GH.branch}`);
@@ -108,17 +108,12 @@ const rd=(wb,opt)=>XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],Object.a
 const nk=s=>up(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const mergeSensia=r=>(r==='SENSIA CP'||r==='SENSIA RP')?'SENSIA':r;
 
-/* ===== Leitura das bases ===== */
-/* De-para oficial da Diretoria CO+AM (Gestão -> Regional). Define quais gestões entram no painel;
-   tudo que não estiver aqui (ex.: SPI) é ignorado, mesmo que ainda exista no Parametro Austeridade. */
 const DEPARA_COAM={
   'DIR. COM E CRED CO E AM':'DIR. COM E CRED CO E AM',
   'GST. COM AM':'AM','GST. COM BSB':'BSB','GST. COM GO':'GO','GST. COM MS':'MS','GST. COM MT':'MT','GST. COM TO':'TO',
   'GST. VENDAS SENSIA AM':'SENSIA AM'};
+
 function parseParam(wb){
-  /* Aceita os dois layouts:
-     (1) original: cabeçalho "GST" + "regional" (de-para de gestão) e "NOME CC" + "NOME LOJA" (de-para de loja);
-     (2) simples: coluna "Gestão" com a regional na coluna ao lado. */
   const rows=rd(wb),U=c=>up(c).toUpperCase(),top=rows.slice(0,10);
   S.gst={};S.loja={};
   const find=(...names)=>{for(let i=0;i<top.length;i++){const r=top[i];if(!r)continue;
@@ -133,11 +128,11 @@ function parseParam(wb){
     if(i>gi&&r[cG]&&r[cR])S.gst[U(r[cG])]=up(r[cR]);
     if(i>li&&r[cC]&&r[cL])S.loja[U(r[cC])]=up(r[cL]);});
   console.log('Param lido (gestões, inclui outras diretorias):',Object.keys(S.gst).length,'| lojas:',Object.keys(S.loja).length);
-  S.gst=Object.assign({},DEPARA_COAM); /* só CO+AM */
+  S.gst=Object.assign({},DEPARA_COAM);
   S.gstN={};Object.keys(S.gst).forEach(k=>S.gstN[nk(k)]=S.gst[k]);
 }
-/* Regionais da diretoria = valores do de-para (null se o de-para estiver vazio) */
 const ALLOW=()=>{const s=new Set(Object.values(S.gst).map(nk));return s.size?s:null;};
+
 function parseVGV(wb){
   const sh=re=>{const n=wb.SheetNames.find(x=>re.test(x.toLowerCase()));if(!n)throw new Error('Aba não encontrada na base VGV: '+re);return XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:null});};
   const MA=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],out={};
@@ -156,6 +151,7 @@ function parseVGV(wb){
   S.vgv=out;
   S.vgvMax=0;for(let m=1;m<=12;m++)if(TT.r[m]>0)S.vgvMax=m;
 }
+
 function parseBase(wb){
   const rows=rd(wb),hi=rows.findIndex(r=>r&&r.includes('Gestão'));
   if(hi<0)throw new Error('Cabeçalho "Gestão" não encontrado na base.');
@@ -167,7 +163,7 @@ function parseBase(wb){
     const m=Number(x[c('Mês')]),g=up(x[c('Gestão')]);
     if(!g||!(m>=1&&m<=12))continue;
     vistas.add(g);const rg=S.gstN[nk(g)];
-    if(hasMap&&!rg)continue; /* gestão fora do de-para (ex.: SPI) */
+    if(hasMap&&!rg)continue;
     const pac=up(x[c('Pacote')]),cc=up(x[c('Centro de custo')]);
     const o={mes:m,ges:g,raw:rg||'(Sem regional)',reg:mergeSensia(rg||'(Sem regional)'),pac,sub:up(x[c('Subpacote')]),cc,conta:up(x[c('Conta')]),cod:up(x[c('Cod. conta')]),
       real:Number(x[cr])||0,com:pac.toUpperCase()===COMIS};
@@ -221,6 +217,7 @@ function msel(id){
   return`<span class="ms"><button class="msb" data-ms="${id}">Regional: <b>${esc(regLabel(f.regs))}</b> ▾</button>${f.open?`<div class="msp">${REGS().map(r=>`<label><input type="checkbox" data-id="${id}" data-reg="${esc(r)}"${f.regs.has(r)?' checked':''}> ${esc(r)}</label>`).join('')}${REGS().includes(SEN[0])&&REGS().includes(SEN[1])?'<div class="note" style="margin:0">CP + RP marcadas = SENSIA</div>':''}<a data-clear="${id}">Limpar seleção</a></div>`:''}</span>`;
 }
 const bar=id=>{const f=fget(id);return`<div class="filters" style="margin-bottom:12px"><label>Mês</label><select data-fm="${id}">${MESES.map((n,i)=>`<option value="${i+1}"${f.mes===i+1?' selected':''}>${n}</option>`).join('')}</select>${msel(id)}</div>`;};
+
 function ingest(b){
   const R=(buf,opt)=>XLSX.read(buf,Object.assign({type:'array'},opt||{}));
   parseParam(R(b.par,{sheetRows:600}));
@@ -243,46 +240,46 @@ function vgvFor(regs,ms){
 }
 const msOf=(mode,m)=>mode==='mes'?[m]:Array.from({length:m},(_,i)=>i+1);
 
-/* FÓRMULA DE RAZÕES (% VGV):
-   - o: Meta % VGV = (Fixas Orçadas / VGV Real) + (Comissão Orçada / VGV Orçado) [Orçamento Flexível]
-     * Se v.R > 0 e v.M > 0, ajusta a estrutura fixa pelo VGV Real e mantém a % de comissão orçada estática.
-     * Se v.R for 0/indefinido (meses futuros), utiliza a Meta Pura (n.meta / v.M) para que a linha da Meta continue contínua nos 12 meses.
-   - r: Real % VGV = Despesa Real / VGV Real (se v.R > 0, senão null para meses futuros sem VGV executado).
-*/
 function ratios(n,v){
   if(!v||(!v.M && !v.R)) return [null, null];
-  if(!n || !n.meta || n.meta <= 0) return [null, null];
-  const a = n.meta - n.com, b = n.com;
+  if(!n || !n.orc || n.orc <= 0) return [null, null];
+  const a = n.orc - n.com, b = n.com;
   let o = null;
   if (v.R && v.R > 0 && v.M && v.M > 0) {
     o = (a / v.R) + (b / v.M);
   } else if (v.M && v.M > 0) {
-    o = n.meta / v.M;
+    o = n.orc / v.M;
   }
   const r = (v.R && v.R > 0 && n.real != null) ? (n.real / v.R) : null;
   return [o, r];
 }
 
-/* ===== Farol da Tabela (0,10 p.p. = 0,0010 em decimal) ===== */
+/* ===== Farol da Tabela ===== */
 const farol=d=>{
   if(d==null)return'-';
   const pp=Math.round(d*1e4)/100;
   return`<span class="fd ${pp>=0.10?'f-r':pp>0?'f-y':'f-g'}"></span>`;
 };
 
-function sum(rows,k){const n={k:k||'',meta:0,real:0,com:0,rows};rows.forEach(r=>{n.meta+=r.orc;n.real+=r.real;if(r.com)n.com+=r.orc;});return n;}
+function sum(rows,k){
+  /* Aceita tanto .meta (legado) quanto .orc */
+  const n={k:k||'',orc:0,meta:0,real:0,com:0,rows};
+  rows.forEach(r=>{n.orc+=r.orc;n.meta+=r.orc;n.real+=r.real;if(r.com)n.com+=r.orc;});
+  return n;
+}
 function build(rows,fn){
   const g=new Map();
-  rows.forEach(r=>{const k=fn(r);if(!g.has(k))g.set(k,{k,meta:0,real:0,com:0,rows:[]});const n=g.get(k);n.meta+=r.orc;n.real+=r.real;if(r.com)n.com+=r.orc;n.rows.push(r);});
-  return[...g.values()].filter(n=>Math.round(n.meta)||Math.round(n.real)).sort((a,b)=>String(a.k).localeCompare(String(b.k),'pt-BR'));
+  rows.forEach(r=>{const k=fn(r);if(!g.has(k))g.set(k,{k,orc:0,meta:0,real:0,com:0,rows:[]});const n=g.get(k);n.orc+=r.orc;n.meta+=r.orc;n.real+=r.real;if(r.com)n.com+=r.orc;n.rows.push(r);});
+  return[...g.values()].filter(n=>Math.round(n.orc)||Math.round(n.real)).sort((a,b)=>String(a.k).localeCompare(String(b.k),'pt-BR'));
 }
 
 /* ===== Tabelas em árvore ===== */
 function table(rows,keys,vOf,totV,tid){
-  let h='<div class="table-scroll"><table><thead><tr><th class="left">Rótulos de Linha</th><th>Meta</th><th>Real</th><th>Desvio</th><th>Desvio %</th><th>ORÇ. % VGV</th><th>REAL. % VGV</th><th>Δ p.p.</th><th>Farol</th></tr></thead><tbody>';
+  /* Cabeçalho: "Orç" em vez de "Meta" */
+  let h='<div class="table-scroll"><table><thead><tr><th class="left">Rótulos de Linha</th><th>Orç</th><th>Real</th><th>Desvio</th><th>Desvio %</th><th>ORÇ. % VGV</th><th>REAL. % VGV</th><th>Δ p.p.</th><th>Farol</th></tr></thead><tbody>';
   const line=(n,lvl,id,v,kids,cls)=>{
-    const[o,r]=ratios(n,v),d=n.real-n.meta,dd=(o!=null&&r!=null)?r-o:null;
-    return`<tr class="l${lvl}${kids?' tg':''}${cls||''}"${kids?` data-id="${esc(id)}"`:''}><td class="left" style="padding-left:${12+lvl*20}px">${kids?`<span class="tt">${S.exp.has(id)?'−':'+'}</span>`:''}${esc(n.k)}</td><td>${fmt(n.meta)}</td><td>${fmt(n.real)}</td><td class="${d>0?'neg':'pos'}">${fmt(d)}</td><td>${n.meta?pct(d/n.meta):'-'}</td><td>${pct(o,2)}</td><td>${pct(r,2)}</td><td>${dd==null?'-':(dd*100).toFixed(2).replace('.',',')}</td><td>${farol(dd)}</td></tr>`;};
+    const[o,r]=ratios(n,v),d=n.real-n.orc,dd=(o!=null&&r!=null)?r-o:null;
+    return`<tr class="l${lvl}${kids?' tg':''}${cls||''}"${kids?` data-id="${esc(id)}"`:''}><td class="left" style="padding-left:${12+lvl*20}px">${kids?`<span class="tt">${S.exp.has(id)?'−':'+'}</span>`:''}${esc(n.k)}</td><td>${fmt(n.orc)}</td><td>${fmt(n.real)}</td><td class="${d>0?'neg':'pos'}">${fmt(d)}</td><td>${n.orc?pct(d/n.orc):'-'}</td><td>${pct(o,2)}</td><td>${pct(r,2)}</td><td>${dd==null?'-':(dd*100).toFixed(2).replace('.',',')}</td><td>${farol(dd)}</td></tr>`;};
   const walk=(rs,lvl,pid,v)=>{for(const n of build(rs,keys[lvl])){
     const id=pid+'|'+n.k,kids=lvl<keys.length-1,vv=lvl===0?vOf(n):v;
     h+=line(n,lvl,id,vv,kids);
@@ -299,69 +296,79 @@ function renderPeriod(mode){
   const inM=f=>r=>mode==='mes'?r.mes===f.mes:r.mes<=f.mes;
   const per=f=>mode==='mes'?`MÊS DE ${MESES[f.mes-1]}`:`ACUMULADO (JANEIRO A ${MESES[f.mes-1]})`;
   const sel=S.ro.filter(inM(fP)).filter(inSet(fP.regs)),vP=vgvFor(fP.regs,msOf(mode,fP.mes));
-  const tot=sum(sel),[o,r]=ratios(tot,vP),d=tot.real-tot.meta;
+  const tot=sum(sel),[o,r]=ratios(tot,vP),d=tot.real-tot.orc;
   const rowsR=S.ro.filter(inM(fR)).filter(inSet(fR.regs)),msR=msOf(mode,fR.mes);
   const regK=[x=>regKey(x,fR.regs),x=>x.pac,x=>x.sub];
   const kp=(l,x)=>`<div class="kpi"><div class="label">${l}</div><div class="value">${x}</div></div>`;
   const vl='VGV Real'+(fP.mes>S.vgvMax?' (até '+MESES[Math.max(S.vgvMax,1)-1].slice(0,3).toLowerCase()+')':'');
-  
-  // Sinalizador exclusivo no card REAL. % VGV (Verde se Real <= Orçado; Vermelho se Real > Orçado)
+
+  /* Sinalizador no card REAL. % VGV */
   const realVgvSig=(r!=null&&o!=null)?`<span class="fd ${r<=o?'f-g':'f-r'}" style="margin-left:6px;display:inline-block;vertical-align:middle"></span>`:'';
 
+  /* KPIs: "Orç" em vez de "Meta" */
   $('p-'+mode).innerHTML=
-   `<div class="kpi-row">${kp('Meta','R$ '+fmt(tot.meta))}${kp('Real','R$ '+fmt(tot.real))}${kp('Desvio','R$ '+fmt(d))}${kp('% Desvio',tot.meta?pct(d/tot.meta):'-')}${kp('ORÇ. % VGV',pct(o,2))}${kp('REAL. % VGV',pct(r,2)+realVgvSig)}${kp(vl,'R$ '+(vP?short(vP.R):'-'))}</div>
+   `<div class="kpi-row">${kp('Orç','R$ '+fmt(tot.orc))}${kp('Real','R$ '+fmt(tot.real))}${kp('Desvio','R$ '+fmt(d))}${kp('% Desvio',tot.orc?pct(d/tot.orc):'-')}${kp('ORÇ. % VGV',pct(o,2))}${kp('REAL. % VGV',pct(r,2)+realVgvSig)}${kp(vl,'R$ '+(vP?short(vP.R):'-'))}</div>
     <div class="panel"><h2>Despesas por pacote — ${per(fP)}</h2>${bar(idP)}${table(sel,pacKeys,()=>vP,vP,idP)}</div>
     <div class="panel"><h2>Despesas por regional — ${per(fR)}</h2>${bar(idR)}${table(rowsR,regK,n=>vgvFor(n.k==='SENSIA'?new Set(SEN):new Set([n.k]),msR),vgvFor(fR.regs,msR),idR)}</div>`;
 }
 
 const MS=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+
+/* ===== Série mensal global (% VGV e valores absolutos) ===== */
 function series(regs){
   const ok=inSet(regs);
   return Array.from({length:12},(_,i)=>{
     const m=i+1,n=sum(S.ro.filter(r=>r.mes===m&&ok(r))),v=vgvFor(regs,[m]),[o,r]=ratios(n,v);
-    return{m,meta:n.meta,real:n.real,vm:v?v.M:null,vr:v?v.R:null,o,r};
+    return{m,orc:n.orc,real:n.real,vm:v?v.M:null,vr:v?v.R:null,o,r};
   });
 }
 
-/* ===== Gráfico de Linha Refatorado (% VGV) ===== */
+/* ===== Série mensal POR PACOTE ===== */
+function seriesByPac(regs, pac){
+  const ok=inSet(regs);
+  return Array.from({length:12},(_,i)=>{
+    const m=i+1;
+    const rows=S.ro.filter(r=>r.mes===m&&ok(r)&&r.pac===pac);
+    const orc=rows.reduce((s,r)=>s+r.orc,0);
+    const real=rows.reduce((s,r)=>s+r.real,0);
+    return{m,orc,real};
+  });
+}
+
+/* ===== Lista de pacotes disponíveis ===== */
+function getPacotes(regs){
+  const ok=inSet(regs);
+  return[...new Set(S.ro.filter(ok).map(r=>r.pac))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+}
+
+/* ===== Gráfico de linha (% VGV) ===== */
 function lineChart(sr){
   const validVals=sr.flatMap(s=>[s.o,s.r]).filter(x=>x!=null);
   if(!validVals.length)return'<div class="note">Sem VGV para esta regional.</div>';
-  
   const maxVal=Math.max(...validVals), minVal=Math.min(0, ...validVals);
   const mx=(maxVal>0?maxVal*1.45:1.0), mn=(minVal<0?minVal*1.45:0);
   const W=1000,H=380,L=40,R=30,T=65,B=60;
   const iw=W-L-R,ih=H-T-B;
   const X=i=>L+iw*(i+.5)/12, Y=v=>T+ih*(1-(v-mn)/(mx-mn));
-  
   const path=k=>{
     let d='',pen=false;
-    sr.forEach((s,i)=>{
-      const v=s[k];
-      if(v==null){pen=false;return;}
-      d+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);
-      pen=true;
-    });
+    sr.forEach((s,i)=>{const v=s[k];if(v==null){pen=false;return;}d+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);pen=true;});
     return d;
   };
-  
   const y0=Y(0);
   let g=`<line x1="${L}" x2="${W-R}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#D1D5DB" stroke-width="1.5"/>`;
   const pO=path('o'), pR=path('r');
   if(pO)g+=`<path d="${pO}" fill="none" stroke="#9AA0A6" stroke-width="2.5" stroke-dasharray="6 4"/>`;
   if(pR)g+=`<path d="${pR}" fill="none" stroke="#5F6368" stroke-width="2.5"/>`;
-  
   sr.forEach((s,i)=>{
     const x=X(i);
     g+=`<text x="${x.toFixed(1)}" y="${H-15}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#646D7A">${MS[i]}/26</text>`;
-    
     if(s.o!=null){
       const yo=Y(s.o), yr=(s.r!=null)?Y(s.r):null;
       g+=`<circle cx="${x.toFixed(1)}" cy="${yo.toFixed(1)}" r="3.5" fill="#9AA0A6"/>`;
-      const metaY = (yr!=null && yo < yr) ? Math.min(yo - 10, yr - 34) : (yr!=null && yr <= yo) ? yo + 15 : yo - 10;
+      const metaY=(yr!=null&&yo<yr)?Math.min(yo-10,yr-34):(yr!=null&&yr<=yo)?yo+15:yo-10;
       g+=`<text x="${x.toFixed(1)}" y="${metaY.toFixed(1)}" text-anchor="middle" font-size="11" font-weight="600" fill="#4B5563">${pct(s.o,2)}</text>`;
     }
-    
     if(s.r!=null){
       const yr=Y(s.r), t=pct(s.r,2), w=t.length*7.2+10;
       const isRed=s.o!=null&&(s.r-s.o>0.00005);
@@ -373,40 +380,39 @@ function lineChart(sr){
   return`<svg viewBox="0 0 ${W} ${H}" width="100%" style="overflow:visible">${g}</svg>`;
 }
 
-function barChart(sr){
-  const validVals=sr.flatMap(s=>[s.meta,s.real]).filter(x=>x!=null);
+/* ===== Gráfico de barras: Real x Orç (valores absolutos) ===== */
+function barChart(sr, labelOrc){
+  /* labelOrc: rótulo da linha de referência (padrão "Orç") */
+  const lbl = labelOrc || 'Orç';
+  const validVals=sr.flatMap(s=>[s.orc,s.real]).filter(x=>x!=null);
   if(!validVals.length)return'<div class="note">Sem dados para esta regional.</div>';
-  
   const maxVal=Math.max(...validVals), minVal=Math.min(0, ...validVals);
   const mx=(maxVal>0?maxVal*1.45:1.0), mn=(minVal<0?minVal*1.45:0);
   const W=1000,H=380,L=40,R=30,T=65,B=60;
   const iw=W-L-R,ih=H-T-B;
   const X=i=>L+iw*(i+.5)/12, Y=v=>T+ih*(1-(v-mn)/(mx-mn)), bw=iw/12*.55;
-  
   const y0=Y(0);
   let g=`<line x1="${L}" x2="${W-R}" y1="${y0.toFixed(1)}" y2="${y0.toFixed(1)}" stroke="#D1D5DB" stroke-width="1.5"/>`;
-  
-  // 1. Barras do Real
+
+  /* 1. Barras do Real */
   sr.forEach((s,i)=>{
     const x=X(i);
     g+=`<text x="${x.toFixed(1)}" y="${H-15}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#646D7A">${MS[i]}/26</text>`;
     if(s.real!=null){
       const yr=Y(s.real), sFmt=short(s.real);
-      if(s.real > 0){
+      if(s.real>0){
         const hBar=y0-yr;
-        const isRed=s.meta!=null&&s.meta>0&&(s.real>s.meta);
+        const isRed=s.orc!=null&&s.orc>0&&(s.real>s.orc);
         const fillCol=isRed?'#E53935':'#1E9E5A';
         g+=`<rect x="${(x-bw/2).toFixed(1)}" y="${yr.toFixed(1)}" width="${bw.toFixed(1)}" height="${hBar.toFixed(1)}" rx="3" fill="${fillCol}"/>`;
-        
-        if(s.meta!=null && s.real > s.meta){
+        if(s.orc!=null&&s.real>s.orc){
           g+=`<text x="${x.toFixed(1)}" y="${(yr-8).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1F242D">${sFmt}</text>`;
         } else {
           const textY=hBar>=28?yr+16:yr-8;
           const textCol=hBar>=28?'#fff':'#1F242D';
           g+=`<text x="${x.toFixed(1)}" y="${textY.toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${textCol}">${sFmt}</text>`;
         }
-      } else if(s.real < 0){
-        // Barra negativa (estorno / receita liquida de despesa)
+      } else if(s.real<0){
         const hBar=yr-y0;
         g+=`<rect x="${(x-bw/2).toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${hBar.toFixed(1)}" rx="3" fill="#1E9E5A"/>`;
         const textY=hBar>=24?y0+16:yr+15;
@@ -415,46 +421,81 @@ function barChart(sr){
       }
     }
   });
-  
-  // 2. Linha da Meta (conecta apenas meses com meta > 0)
+
+  /* 2. Linha do Orç */
   let dPath='',pen=false;
   sr.forEach((s,i)=>{
-    const v=s.meta;
+    const v=s.orc;
     if(v==null||v<=0){pen=false;return;}
     dPath+=(pen?'L':'M')+X(i).toFixed(1)+','+Y(v).toFixed(1);
     pen=true;
   });
   if(dPath)g+=`<path d="${dPath}" fill="none" stroke="#6B7280" stroke-width="2.5"/>`;
-  
-  // 3. Pontos e rótulos da Meta
+
+  /* 3. Pontos e rótulos do Orç */
   sr.forEach((s,i)=>{
-    const v=s.meta;
-    if(v!=null && v > 0){
-      const x=X(i), ym=Y(v);
+    const v=s.orc;
+    if(v!=null&&v>0){
+      const x=X(i),ym=Y(v);
       g+=`<circle cx="${x.toFixed(1)}" cy="${ym.toFixed(1)}" r="3.5" fill="#6B7280"/>`;
       const sFmt=short(v);
-      
-      if(s.real!=null && s.real > v){
+      if(s.real!=null&&s.real>v){
         g+=`<text x="${x.toFixed(1)}" y="${(ym+15).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#ffffff">${sFmt}</text>`;
       } else {
-        const yr = (s.real!=null && s.real > 0) ? Y(s.real) : null;
-        const hBar = yr ? (y0 - yr) : 0;
-        const metaY = (yr && hBar < 28 && (yr - ym) < 20) ? (ym - 22) : (ym - 9);
+        const yr=(s.real!=null&&s.real>0)?Y(s.real):null;
+        const hBar=yr?(y0-yr):0;
+        const metaY=(yr&&hBar<28&&(yr-ym)<20)?(ym-22):(ym-9);
         g+=`<text x="${x.toFixed(1)}" y="${metaY.toFixed(1)}" text-anchor="middle" font-size="11" font-weight="700" fill="#374151">${sFmt}</text>`;
       }
     }
   });
-  
+
   return`<svg viewBox="0 0 ${W} ${H}" width="100%" style="overflow:visible">${g}</svg>`;
 }
 
-function renderCharts(){
-  const fl=id=>`<div class="filters" style="margin-bottom:10px">${msel(id)}</div>`;
-  $('p-graf').innerHTML=`<div class="panel"><h2>Despesa / VGV por mês</h2>${fl('c1')}${lineChart(series(fget('c1').regs))}
-    <div class="lg"><span><i class="ln"></i>Real</span><span><i class="ln ds"></i>Meta</span><span><i class="sq" style="background:#E53935"></i>Real acima da meta</span><span><i class="sq" style="background:#1E9E5A"></i>Real abaixo da meta</span></div></div>
-    <div class="panel"><h2>Despesa real x meta por mês</h2>${fl('c2')}${barChart(series(fget('c2').regs))}
-    <div class="lg"><span><i class="sq" style="background:#E53935"></i>Real acima da meta</span><span><i class="sq" style="background:#1E9E5A"></i>Real abaixo da meta</span><span><i class="ln" style="border-color:#7B7F85"></i>Meta</span></div></div>`;
+/* ===== Gráfico de barras por pacote (Real x Orç mês a mês) ===== */
+function barChartPac(sr){
+  /* Igual ao barChart geral, mas usa .orc e .real vindos de seriesByPac */
+  return barChart(sr, 'Orç');
 }
+
+/* ===== Render da aba Gráficos ===== */
+function renderCharts(){
+  const f1=fget('c1'), f2=fget('c2'), f3=fget('c3');
+
+  /* Lista de pacotes para o gráfico por pacote */
+  const pacs=getPacotes(f3.regs);
+
+  /* Pacote selecionado: persiste em f3.pac; se não existir ainda, pega o primeiro */
+  if(!f3.pac||!pacs.includes(f3.pac)) f3.pac=pacs[0]||'';
+
+  const pacOptions=pacs.map(p=>`<option value="${esc(p)}"${p===f3.pac?' selected':''}>${esc(p)}</option>`).join('');
+  const srPac=f3.pac?seriesByPac(f3.regs, f3.pac):[];
+
+  const fl=id=>`<div class="filters" style="margin-bottom:10px">${msel(id)}</div>`;
+
+  $('p-graf').innerHTML=
+    /* Gráfico 1: % VGV */
+    `<div class="panel"><h2>Despesa / VGV por mês</h2>${fl('c1')}${lineChart(series(f1.regs))}
+    <div class="lg"><span><i class="ln"></i>Real</span><span><i class="ln ds"></i>Orç</span><span><i class="sq" style="background:#E53935"></i>Real acima do Orç</span><span><i class="sq" style="background:#1E9E5A"></i>Real abaixo do Orç</span></div></div>
+
+    <!-- Gráfico 2: Real x Orç total -->
+    <div class="panel"><h2>Despesa Real x Orç por mês</h2>${fl('c2')}${barChart(series(f2.regs))}
+    <div class="lg"><span><i class="sq" style="background:#E53935"></i>Real acima do Orç</span><span><i class="sq" style="background:#1E9E5A"></i>Real abaixo do Orç</span><span><i class="ln" style="border-color:#7B7F85"></i>Orç</span></div></div>
+
+    <!-- Gráfico 3: Real x Orç por pacote -->
+    <div class="panel">
+      <h2>Real x Orç por pacote — mês a mês</h2>
+      <div class="pac-select-wrap">
+        ${msel('c3')}
+        <label>Pacote</label>
+        <select data-pac-sel="c3">${pacOptions}</select>
+      </div>
+      ${f3.pac ? barChartPac(srPac) : '<div class="note">Nenhum pacote disponível.</div>'}
+      <div class="lg"><span><i class="sq" style="background:#E53935"></i>Real acima do Orç</span><span><i class="sq" style="background:#1E9E5A"></i>Real abaixo do Orç</span><span><i class="ln" style="border-color:#7B7F85"></i>Orç</span></div>
+    </div>`;
+}
+
 const short=n=>{const a=Math.abs(n),f=(x,u)=>x.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})+' '+u;return a>=1e9?f(n/1e9,'Bi'):a>=1e6?f(n/1e6,'M'):a>=1e3?f(n/1e3,'K'):fmt(n);};
 function renderAll(){renderPeriod('mes');renderPeriod('acum');renderCharts();}
 
@@ -463,16 +504,29 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>{
     document.querySelectorAll('.tab-btn,.tab-content').forEach(e=>e.classList.remove('active'));
     b.classList.add('active');$(b.dataset.tab).classList.add('active');}));
-  document.addEventListener('change',e=>{const t=e.target;
+
+  document.addEventListener('change',e=>{
+    const t=e.target;
+    /* Seletor de pacote no gráfico por pacote */
+    if(t.dataset&&t.dataset.pacSel){fget(t.dataset.pacSel).pac=t.value;renderCharts();return;}
     if(t.dataset&&t.dataset.fm){fget(t.dataset.fm).mes=+t.value;renderAll();}
-    else if(t.dataset&&t.dataset.reg){const f=fget(t.dataset.id);t.checked?f.regs.add(t.dataset.reg):f.regs.delete(t.dataset.reg);renderAll();}});
-  document.addEventListener('click',e=>{const t=e.target,b=t.closest('[data-ms]'),c=t.closest('[data-clear]'),all=Object.values(F);
+    else if(t.dataset&&t.dataset.reg){const f=fget(t.dataset.id);t.checked?f.regs.add(t.dataset.reg):f.regs.delete(t.dataset.reg);renderAll();}
+  });
+
+  document.addEventListener('click',e=>{
+    const t=e.target,b=t.closest('[data-ms]'),c=t.closest('[data-clear]'),all=Object.values(F);
     if(c){fget(c.dataset.clear).regs.clear();renderAll();return;}
     if(b){const f=fget(b.dataset.ms),was=f.open;all.forEach(x=>x.open=false);f.open=!was;renderAll();return;}
     if(t.closest('.msp'))return;
-    if(all.some(x=>x.open)){all.forEach(x=>x.open=false);renderAll();}});
-  document.addEventListener('click',e=>{const tr=e.target.closest('tr.tg');if(!tr)return;
-    const id=tr.dataset.id;S.exp.has(id)?S.exp.delete(id):S.exp.add(id);renderPeriod('mes');renderPeriod('acum');});
+    if(all.some(x=>x.open)){all.forEach(x=>x.open=false);renderAll();}
+  });
+
+  document.addEventListener('click',e=>{
+    const tr=e.target.closest('tr.tg');if(!tr)return;
+    const id=tr.dataset.id;S.exp.has(id)?S.exp.delete(id):S.exp.add(id);
+    renderPeriod('mes');renderPeriod('acum');
+  });
+
   $('fbFiles').addEventListener('change',async e=>{
     const b={};
     for(const f of e.target.files){const n=f.name.toLowerCase(),buf=await f.arrayBuffer();
@@ -480,6 +534,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     if(!(b.ro&&b.par&&b.vgv)){$('fbMsg').textContent='Faltam arquivos: selecione os 3 de uma vez.';return;}
     try{ingest(b);}catch(err){$('fbMsg').textContent=String(err.message||err);}
   });
+
   load();
 });
 </script>
